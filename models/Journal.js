@@ -2,10 +2,14 @@ const mongoose = require('mongoose');
 
 const journalSchema = new mongoose.Schema(
   {
-    date: {
+    userId: {
       type: String,
       required: true,
-      unique: true
+      index: true
+    },
+    date: {
+      type: String,
+      required: true
     },
     mood: {
       type: String,
@@ -22,5 +26,7 @@ const journalSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+journalSchema.index({ userId: 1, date: 1 }, { unique: true });
 
 module.exports = mongoose.model('Journal', journalSchema);

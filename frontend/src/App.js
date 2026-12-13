@@ -9,6 +9,28 @@ const BUCKET_API_URL = `${BASE_URL}/api/bucket`;
 const VISION_API_URL = `${BASE_URL}/api/vision`;
 const RESOLVE_IMAGE_URL = `${BASE_URL}/api/resolve-image`;
 
+function getGuestUserId() {
+  let id = localStorage.getItem('taskella_guest_id');
+  if (!id) {
+    id =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem('taskella_guest_id', id);
+  }
+  return id;
+}
+
+const apiFetch = (url, options = {}) => {
+  return fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      'x-user-id': getGuestUserId()
+    }
+  });
+};
+
 const CATEGORIES = [
   { name: 'Personal', emoji: '🌸', tagClass: 'tagPersonal' },
   { name: 'Study', emoji: '📚', tagClass: 'tagStudy' },
@@ -454,7 +476,7 @@ function App() {
   const [dragOrigin, setDragOrigin] = useState(null);
 
   useEffect(() => {
-    fetch(API_URL)
+    apiFetch(API_URL)
       .then((res) => res.json())
       .then((data) => {
         setTasks(Array.isArray(data) ? data : []);
@@ -465,7 +487,7 @@ function App() {
         setLoading(false);
       });
 
-    fetch(JOURNAL_API_URL)
+    apiFetch(JOURNAL_API_URL)
       .then((res) => res.json())
       .then((data) => {
         const list = Array.isArray(data) ? data : [];
@@ -479,12 +501,12 @@ function App() {
       })
       .catch((err) => console.log('Journal fetch failed:', err));
 
-    fetch(BUCKET_API_URL)
+    apiFetch(BUCKET_API_URL)
       .then((res) => res.json())
       .then((data) => setBucketItems(Array.isArray(data) ? data : []))
       .catch((err) => console.log('Bucket fetch failed:', err));
 
-    fetch(VISION_API_URL)
+    apiFetch(VISION_API_URL)
       .then((res) => res.json())
       .then((data) => setVisionCards(Array.isArray(data) ? data : []))
       .catch((err) => console.log('Vision fetch failed:', err));
@@ -535,7 +557,7 @@ function App() {
     const stamp = `Last saved: ${nowTime} • Memory kept safe 💖`;
 
     try {
-      const res = await fetch(JOURNAL_API_URL, {
+      const res = await apiFetch(JOURNAL_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -566,7 +588,7 @@ function App() {
     e.preventDefault();
     if (!bucketTitle.trim()) return;
     try {
-      const res = await fetch(BUCKET_API_URL, {
+      const res = await apiFetch(BUCKET_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -589,7 +611,7 @@ function App() {
 
   const toggleBucketItem = async (item) => {
     try {
-      const res = await fetch(`${BUCKET_API_URL}/${item._id}`, {
+      const res = await apiFetch(`${BUCKET_API_URL}/${item._id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: !item.completed })
@@ -609,7 +631,7 @@ function App() {
 
   const removeBucketItem = async (id) => {
     try {
-      const res = await fetch(`${BUCKET_API_URL}/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${BUCKET_API_URL}/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setBucketItems(bucketItems.filter((b) => b._id !== id));
       }
@@ -620,7 +642,7 @@ function App() {
 
   const promoteDreamToToday = async (item) => {
     try {
-      const res = await fetch(API_URL, {
+      const res = await apiFetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -659,7 +681,7 @@ function App() {
 
     if (!resolvedSrc.startsWith('data:image/')) {
       try {
-        const resolveRes = await fetch(RESOLVE_IMAGE_URL, {
+        const resolveRes = await apiFetch(RESOLVE_IMAGE_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: resolvedSrc })
@@ -723,7 +745,7 @@ function App() {
   const applyCropSettings = async () => {
     if (cropEditingCardId) {
       try {
-        const res = await fetch(`${VISION_API_URL}/${cropEditingCardId}`, {
+        const res = await apiFetch(`${VISION_API_URL}/${cropEditingCardId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -762,7 +784,7 @@ function App() {
 
     if (visionType === 'photo' && !finalImageUrl.startsWith('data:image/')) {
       try {
-        const resolveRes = await fetch(RESOLVE_IMAGE_URL, {
+        const resolveRes = await apiFetch(RESOLVE_IMAGE_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: finalImageUrl })
@@ -779,7 +801,7 @@ function App() {
     }
 
     try {
-      const res = await fetch(VISION_API_URL, {
+      const res = await apiFetch(VISION_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -812,7 +834,7 @@ function App() {
 
   const removeVisionCard = async (id) => {
     try {
-      const res = await fetch(`${VISION_API_URL}/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${VISION_API_URL}/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setVisionCards(visionCards.filter((v) => v._id !== id));
       }
@@ -864,7 +886,7 @@ function App() {
     if (!title.trim()) return;
 
     try {
-      const res = await fetch(API_URL, {
+      const res = await apiFetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -891,7 +913,7 @@ function App() {
     e.stopPropagation();
     const markingComplete = !task.completed;
     try {
-      const res = await fetch(`${API_URL}/${task._id}`, {
+      const res = await apiFetch(`${API_URL}/${task._id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: markingComplete })
@@ -912,7 +934,7 @@ function App() {
   const removeTask = async (e, id) => {
     e.stopPropagation();
     try {
-      const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${API_URL}/${id}`, { method: 'DELETE' });
       if (res.ok) {
         setTasks(tasks.filter((t) => t._id !== id));
         if (activeTask && activeTask._id === id) {
@@ -952,7 +974,7 @@ function App() {
     if (!activeTask) return;
     setSavingNote(true);
     try {
-      const res = await fetch(`${API_URL}/${activeTask._id}`, {
+      const res = await apiFetch(`${API_URL}/${activeTask._id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -11,6 +11,16 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
+// Attach browser-specific Guest ID from request headers
+app.use('/api', (req, res, next) => {
+  const userId = req.headers['x-user-id'];
+  if (!userId || typeof userId !== 'string') {
+    return res.status(400).json({ message: 'Missing x-user-id header' });
+  }
+  req.userId = userId.trim();
+  next();
+});
+
 app.get('/', (req, res) => {
   res.json({ message: 'SweetTask REST API is running' });
 });
@@ -57,23 +67,23 @@ app.post('/api/resolve-image', async (req, res) => {
   }
 });
 
-// Get all saved journal entries
+// Get all saved journal entries for this user
 app.get('/api/journals', async (req, res) => {
   try {
-    const entries = await Journal.find().sort({ date: -1 });
+    const entries = await Journal.find({ userId: req.userId }).sort({ date: -1 });
     res.json(entries);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching journals' });
   }
 });
 
-// Create or update a journal entry by date
+// Create or update a journal entry by userId + date
 app.post('/api/journals', async (req, res) => {
   try {
     const { date, mood, content, savedAt } = req.body;
     const entry = await Journal.findOneAndUpdate(
-      { date },
-      { mood, content, savedAt },
+      { userId: req.userId, date },
+      { userId: req.userId, date, mood, content, savedAt },
       { new: true, upsert: true }
     );
     res.json(entry);
@@ -85,7 +95,7 @@ app.post('/api/journals', async (req, res) => {
 // --- BUCKET LIST ROUTES ---
 app.get('/api/bucket', async (req, res) => {
   try {
-    const items = await BucketItem.find().sort({ createdAt: -1 });
+    const items = await BucketItem.find({ userId: req.userId }).sort({ createdAt: -1 });
     res.json(items);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching bucket list' });
@@ -94,7 +104,7 @@ app.get('/api/bucket', async (req, res) => {
 
 app.post('/api/bucket', async (req, res) => {
   try {
-    const item = await BucketItem.create(req.body);
+    const item = await BucketItem.create({ ...req.body, userId: req.userId });
     res.status(201).json(item);
   } catch (err) {
     res.status(500).json({ message: 'Error creating bucket item' });
@@ -103,9 +113,12 @@ app.post('/api/bucket', async (req, res) => {
 
 app.put('/api/bucket/:id', async (req, res) => {
   try {
-    const updated = await BucketItem.findByIdAndUpdate(req.params.id, req.body, {
-      new: true
-    });
+    const { userId, ...updates } = req.body;
+    const updated = await BucketItem.findOneAndUpdate(
+      { _id: req.params.id, userId: req.userId },
+      updates,
+      { new: true }
+    );
     res.json(updated);
   } catch (err) {
     res.status(500).json({ message: 'Error updating bucket item' });
@@ -114,7 +127,7 @@ app.put('/api/bucket/:id', async (req, res) => {
 
 app.delete('/api/bucket/:id', async (req, res) => {
   try {
-    await BucketItem.findByIdAndDelete(req.params.id);
+    await BucketItem.findOneAndDelete({ _id: req.params.id, userId: req.userId });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ message: 'Error deleting bucket item' });
@@ -124,7 +137,7 @@ app.delete('/api/bucket/:id', async (req, res) => {
 // --- VISION BOARD ROUTES ---
 app.get('/api/vision', async (req, res) => {
   try {
-    const cards = await VisionCard.find().sort({ createdAt: -1 });
+    const cards = await VisionCard.find({ userId: req.userId }).sort({ createdAt: -1 });
     res.json(cards);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching vision board' });
@@ -133,7 +146,7 @@ app.get('/api/vision', async (req, res) => {
 
 app.post('/api/vision', async (req, res) => {
   try {
-    const card = await VisionCard.create(req.body);
+    const card = await VisionCard.create({ ...req.body, userId: req.userId });
     res.status(201).json(card);
   } catch (err) {
     res.status(500).json({ message: 'Error creating vision card' });
@@ -142,9 +155,12 @@ app.post('/api/vision', async (req, res) => {
 
 app.put('/api/vision/:id', async (req, res) => {
   try {
-    const updated = await VisionCard.findByIdAndUpdate(req.params.id, req.body, {
-      new: true
-    });
+    const { userId, ...updates } = req.body;
+    const updated = await VisionCard.findOneAndUpdate(
+      { _id: req.params.id, userId: req.userId },
+      updates,
+      { new: true }
+    );
     res.json(updated);
   } catch (err) {
     res.status(500).json({ message: 'Error updating vision card' });
@@ -153,7 +169,7 @@ app.put('/api/vision/:id', async (req, res) => {
 
 app.delete('/api/vision/:id', async (req, res) => {
   try {
-    await VisionCard.findByIdAndDelete(req.params.id);
+    await VisionCard.findOneAndDelete({ _id: req.params.id, userId: req.userId });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ message: 'Error deleting vision card' });

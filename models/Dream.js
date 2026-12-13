@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const bucketItemSchema = new mongoose.Schema(
   {
+    userId: { type: String, required: true, index: true },
     title: { type: String, required: true, trim: true },
     category: {
       type: String,
@@ -15,6 +16,7 @@ const bucketItemSchema = new mongoose.Schema(
 
 const visionCardSchema = new mongoose.Schema(
   {
+    userId: { type: String, required: true, index: true },
     cardType: {
       type: String,
       enum: ['photo', 'quote'],
@@ -24,7 +26,7 @@ const visionCardSchema = new mongoose.Schema(
     caption: { type: String, default: '' },
     quoteText: { type: String, default: '' },
     accentColor: { type: String, default: '#fce7f3' },
-    aspectRatio: { type: String, default: 'landscape' }, // 'landscape' | 'square' | 'portrait' | 'full'
+    aspectRatio: { type: String, default: 'landscape' },
     cropX: { type: Number, default: 50 },
     cropY: { type: Number, default: 50 },
     zoom: { type: Number, default: 1 }
